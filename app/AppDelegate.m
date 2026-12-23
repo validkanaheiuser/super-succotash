@@ -84,10 +84,11 @@ static NSString *const kModePath = @"/var/tmp/wmnet_mode.txt";
     if (!wrote) {
         NSString *appsDir = @"/var/mobile/Containers/Data/Application";
         NSArray *uuids = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:appsDir error:nil];
+        NSData *needle = [@"com.walmart.electronics" dataUsingEncoding:NSUTF8StringEncoding];
         for (NSString *u in uuids) {
             NSString *metaPath = [[appsDir stringByAppendingPathComponent:u] stringByAppendingPathComponent:@".com.apple.mobile_container_manager.metadata.plist"];
-            NSDictionary *meta = [NSDictionary dictionaryWithContentsOfFile:metaPath];
-            if ([meta[@"MCMMetadataIdentifier"] isEqualToString:@"com.walmart.electronics"]) {
+            NSData *md = [NSData dataWithContentsOfFile:metaPath];
+            if (md && [md rangeOfData:needle options:0 range:NSMakeRange(0, md.length)].location != NSNotFound) {
                 NSString *wmTmp = [[[appsDir stringByAppendingPathComponent:u] stringByAppendingPathComponent:@"tmp"] stringByAppendingPathComponent:@"wmnet_mode.txt"];
                 [mode writeToFile:wmTmp atomically:YES encoding:NSUTF8StringEncoding error:nil];
                 chmod(wmTmp.UTF8String, 0666);
