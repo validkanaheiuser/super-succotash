@@ -59,16 +59,40 @@ static NSString *const kModePath = @"/var/tmp/wmnet_mode.txt";
     [mode writeToFile:kModePath atomically:YES encoding:NSUTF8StringEncoding error:nil];
     chmod(kModePath.UTF8String, 0666);
 
-    NSString *appsDir = @"/var/mobile/Containers/Data/Application";
-    NSArray *uuids = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:appsDir error:nil];
-    for (NSString *u in uuids) {
-        NSString *metaPath = [[appsDir stringByAppendingPathComponent:u] stringByAppendingPathComponent:@".com.apple.mobile_container_manager.metadata.plist"];
-        NSDictionary *meta = [NSDictionary dictionaryWithContentsOfFile:metaPath];
-        if ([meta[@"MCMMetadataIdentifier"] isEqualToString:@"com.walmart.electronics"]) {
-            NSString *wmTmp = [[[appsDir stringByAppendingPathComponent:u] stringByAppendingPathComponent:@"tmp"] stringByAppendingPathComponent:@"wmnet_mode.txt"];
-            [mode writeToFile:wmTmp atomically:YES encoding:NSUTF8StringEncoding error:nil];
-            chmod(wmTmp.UTF8String, 0666);
-            chown(wmTmp.UTF8String, 501, 501);
+    BOOL wrote = NO;
+    @try {
+        Class wsCls = NSClassFromString(@"LSApplicationWorkspace");
+        if (wsCls) {
+            id ws = [wsCls performSelector:@selector(defaultWorkspace)];
+            NSArray *apps = [ws performSelector:@selector(allInstalledApplications)];
+            for (id app in apps) {
+                NSString *bid = [app performSelector:@selector(applicationIdentifier)];
+                if ([bid isEqualToString:@"com.walmart.electronics"]) {
+                    NSURL *dataURL = [app performSelector:@selector(dataContainerURL)];
+                    if (dataURL.path.length) {
+                        NSString *wmTmp = [[dataURL.path stringByAppendingPathComponent:@"tmp"] stringByAppendingPathComponent:@"wmnet_mode.txt"];
+                        wrote = [mode writeToFile:wmTmp atomically:YES encoding:NSUTF8StringEncoding error:nil];
+                        chmod(wmTmp.UTF8String, 0666);
+                        chown(wmTmp.UTF8String, 501, 501);
+                    }
+                    break;
+                }
+            }
+        }
+    } @catch (NSException *e) {}
+
+    if (!wrote) {
+        NSString *appsDir = @"/var/mobile/Containers/Data/Application";
+        NSArray *uuids = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:appsDir error:nil];
+        for (NSString *u in uuids) {
+            NSString *metaPath = [[appsDir stringByAppendingPathComponent:u] stringByAppendingPathComponent:@".com.apple.mobile_container_manager.metadata.plist"];
+            NSDictionary *meta = [NSDictionary dictionaryWithContentsOfFile:metaPath];
+            if ([meta[@"MCMMetadataIdentifier"] isEqualToString:@"com.walmart.electronics"]) {
+                NSString *wmTmp = [[[appsDir stringByAppendingPathComponent:u] stringByAppendingPathComponent:@"tmp"] stringByAppendingPathComponent:@"wmnet_mode.txt"];
+                [mode writeToFile:wmTmp atomically:YES encoding:NSUTF8StringEncoding error:nil];
+                chmod(wmTmp.UTF8String, 0666);
+                chown(wmTmp.UTF8String, 501, 501);
+            }
         }
     }
 }
