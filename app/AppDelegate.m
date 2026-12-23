@@ -55,16 +55,26 @@ static NSString *const kModePath = @"/var/tmp/wmnet_mode.txt";
     return YES;
 }
 
-- (void)writeMode:(NSString *)mode {
++ (void)applyNetMode:(NSString *)mode {
     [mode writeToFile:kModePath atomically:YES encoding:NSUTF8StringEncoding error:nil];
-    chmod(kModePath.UTF8String, 0644);
-    int tok = -1;
-    if (notify_register_check("com.wallmark.supernet.mode", &tok) == NOTIFY_STATUS_OK && tok >= 0) {
-        uint64_t st = [mode isEqualToString:@"5g"] ? 1 : ([mode isEqualToString:@"wifi"] ? 2 : 0);
-        notify_set_state(tok, st);
-        notify_post("com.wallmark.supernet.mode");
-        notify_cancel(tok);
+    chmod(kModePath.UTF8String, 0666);
+
+    NSString *appsDir = @"/var/mobile/Containers/Data/Application";
+    NSArray *uuids = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:appsDir error:nil];
+    for (NSString *u in uuids) {
+        NSString *metaPath = [[appsDir stringByAppendingPathComponent:u] stringByAppendingPathComponent:@".com.apple.mobile_container_manager.metadata.plist"];
+        NSDictionary *meta = [NSDictionary dictionaryWithContentsOfFile:metaPath];
+        if ([meta[@"MCMMetadataIdentifier"] isEqualToString:@"com.walmart.electronics"]) {
+            NSString *wmTmp = [[[appsDir stringByAppendingPathComponent:u] stringByAppendingPathComponent:@"tmp"] stringByAppendingPathComponent:@"wmnet_mode.txt"];
+            [mode writeToFile:wmTmp atomically:YES encoding:NSUTF8StringEncoding error:nil];
+            chmod(wmTmp.UTF8String, 0666);
+            chown(wmTmp.UTF8String, 501, 501);
+        }
     }
+}
+
+- (void)writeMode:(NSString *)mode {
+    [AppDelegate applyNetMode:mode];
     [self refreshModeUI];
 }
 

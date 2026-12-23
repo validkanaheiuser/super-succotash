@@ -12,20 +12,13 @@
 typedef void (*MSHookFunction_t)(void *sym, void *rep, void **orig);
 static MSHookFunction_t g_MSHook = NULL;
 
-static int g_notify_token = -1;
-
 static NSString *read_net_mode(void) {
-    if (g_notify_token < 0) {
-        notify_register_check("com.wallmark.supernet.mode", &g_notify_token);
-    }
-    if (g_notify_token >= 0) {
-        uint64_t state = 0;
-        if (notify_get_state(g_notify_token, &state) == NOTIFY_STATUS_OK) {
-            if (state == 1) return @"5g";
-            if (state == 2) return @"wifi";
-            return @"off";
-        }
-    }
+    NSString *p = [NSTemporaryDirectory() stringByAppendingPathComponent:@"wmnet_mode.txt"];
+    NSString *s = [NSString stringWithContentsOfFile:p encoding:NSUTF8StringEncoding error:nil];
+    if (!s) return @"off";
+    s = [[s stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] lowercaseString];
+    if ([s isEqualToString:@"5g"] || [s isEqualToString:@"cellular"]) return @"5g";
+    if ([s isEqualToString:@"wifi"]) return @"wifi";
     return @"off";
 }
 
@@ -125,7 +118,6 @@ static NSString *hook_dataSid(id self, SEL _cmd) {
 
 __attribute__((constructor))
 static void wmnettype_init(void) {
-    notify_register_check("com.wallmark.supernet.mode", &g_notify_token);
 
     void *ms = dlsym(RTLD_DEFAULT, "MSHookFunction");
     if (!ms) {
