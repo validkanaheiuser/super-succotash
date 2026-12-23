@@ -1,5 +1,6 @@
 #import <UIKit/UIKit.h>
 #import <sys/stat.h>
+#import <notify.h>
 
 @interface AppDelegate : UIResponder <UIApplicationDelegate>
 @property (strong, nonatomic) UIWindow *window;
@@ -57,6 +58,13 @@ static NSString *const kModePath = @"/var/tmp/wmnet_mode.txt";
 - (void)writeMode:(NSString *)mode {
     [mode writeToFile:kModePath atomically:YES encoding:NSUTF8StringEncoding error:nil];
     chmod(kModePath.UTF8String, 0644);
+    int tok = -1;
+    if (notify_register_check("com.wallmark.supernet.mode", &tok) == NOTIFY_STATUS_OK && tok >= 0) {
+        uint64_t st = [mode isEqualToString:@"5g"] ? 1 : ([mode isEqualToString:@"wifi"] ? 2 : 0);
+        notify_set_state(tok, st);
+        notify_post("com.wallmark.supernet.mode");
+        notify_cancel(tok);
+    }
     [self refreshModeUI];
 }
 
