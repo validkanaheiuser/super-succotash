@@ -6,10 +6,9 @@ THEOS_PACKAGE_SCHEME ?= roothide
 include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = wmnettype
-wmnettype_FILES = wmnettype.m
+wmnettype_FILES = Tweak.x
 wmnettype_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -Wno-unused-function -O2
 wmnettype_FRAMEWORKS = Foundation CoreFoundation SystemConfiguration CoreTelephony Network
-wmnettype_LIBRARIES = substrate
 
 APPLICATION_NAME = SuperNet
 SuperNet_FILES = app/main.m app/AppDelegate.m

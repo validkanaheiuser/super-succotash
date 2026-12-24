@@ -1,4 +1,5 @@
 #import <Foundation/Foundation.h>
+#import <substrate.h>
 #import <CoreFoundation/CoreFoundation.h>
 #import <SystemConfiguration/SystemConfiguration.h>
 #import <SystemConfiguration/CaptiveNetwork.h>
@@ -8,8 +9,6 @@
 #import <dlfcn.h>
 #import <ifaddrs.h>
 #import <string.h>
-
-extern void MSHookFunction(void *symbol, void *replace, void **result);
 
 typedef struct {
     NSString *mode;     // "5g", "wifi", "off"
@@ -202,8 +201,7 @@ static BOOL hook_carrierVOIP(id self, SEL _cmd) {
     return orig_carrierVOIP ? orig_carrierVOIP(self, _cmd) : YES;
 }
 
-__attribute__((constructor))
-static void wmnettype_init(void) {
+%ctor {
     void *nw = dlopen("/System/Library/Frameworks/Network.framework/Network", RTLD_NOW);
     void *p_nw = nw ? dlsym(nw, "nw_path_uses_interface_type") : dlsym(RTLD_DEFAULT, "nw_path_uses_interface_type");
     if (p_nw) MSHookFunction(p_nw, (void *)hook_nw_path_uses_interface_type, (void **)&orig_nw_path_uses_interface_type);
