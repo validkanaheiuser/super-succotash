@@ -32,6 +32,9 @@ static wm_net_cfg_t read_net_cfg(void) {
 
     NSString *p = [NSTemporaryDirectory() stringByAppendingPathComponent:@"wmnet_mode.txt"];
     NSString *s = [NSString stringWithContentsOfFile:p encoding:NSUTF8StringEncoding error:nil];
+    if (!s.length) {
+        s = [NSString stringWithContentsOfFile:@"/var/tmp/wmnet_mode.txt" encoding:NSUTF8StringEncoding error:nil];
+    }
     if (!s.length) return cfg;
     s = [s stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     NSArray<NSString *> *parts = [s componentsSeparatedByString:@"|"];

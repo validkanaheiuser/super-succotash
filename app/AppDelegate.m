@@ -1,4 +1,5 @@
 #import <UIKit/UIKit.h>
+#import <CFNetwork/CFNetwork.h>
 #import <sys/stat.h>
 #import <unistd.h>
 #import <dirent.h>
@@ -151,17 +152,34 @@ static NSString *const kModePath = @"/var/tmp/wmnet_mode.txt";
 }
 
 - (void)checkIPAndAutoSet {
-    self.statusLabel.text = @"Checking IP...";
+    self.statusLabel.text = @"Checking IP via system proxy...";
+    NSDictionary *proxyDict = CFBridgingRelease(CFNetworkCopySystemProxySettings()) ?: @{};
+    NSString *pxInfo = @"none";
+    if ([proxyDict[@"HTTPEnable"] intValue] == 1 && proxyDict[@"HTTPProxy"]) {
+        pxInfo = [NSString stringWithFormat:@"HTTP %@:%@", proxyDict[@"HTTPProxy"], proxyDict[@"HTTPPort"] ?: @""];
+    } else if ([proxyDict[@"HTTPSEnable"] intValue] == 1 && proxyDict[@"HTTPSProxy"]) {
+        pxInfo = [NSString stringWithFormat:@"HTTPS %@:%@", proxyDict[@"HTTPSProxy"], proxyDict[@"HTTPSPort"] ?: @""];
+    } else if ([proxyDict[@"SOCKSEnable"] intValue] == 1 && proxyDict[@"SOCKSProxy"]) {
+        pxInfo = [NSString stringWithFormat:@"SOCKS %@:%@", proxyDict[@"SOCKSProxy"], proxyDict[@"SOCKSPort"] ?: @""];
+    }
+
+    NSURLSessionConfiguration *scfg = [NSURLSessionConfiguration ephemeralSessionConfiguration];
+    scfg.connectionProxyDictionary = proxyDict;
+    scfg.requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData;
+    scfg.timeoutIntervalForRequest = 15;
+    NSURLSession *sess = [NSURLSession sessionWithConfiguration:scfg];
+
     NSURL *url = [NSURL URLWithString:@"http://ip-api.com/json/?fields=status,query,countryCode,isp,org,as,mobile,proxy,hosting"];
-    [[[NSURLSession sharedSession] dataTaskWithURL:url completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err) {
+    [[sess dataTaskWithURL:url completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err) {
+        [sess finishTasksAndInvalidate];
         dispatch_async(dispatch_get_main_queue(), ^{
             if (err || !data) {
-                self.statusLabel.text = [NSString stringWithFormat:@"Error: %@", err.localizedDescription ?: @"no data"];
+                self.statusLabel.text = [NSString stringWithFormat:@"Proxy: %@\nError: %@", pxInfo, err.localizedDescription ?: @"no data"];
                 return;
             }
             NSDictionary *j = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
             if (![j isKindOfClass:[NSDictionary class]]) {
-                self.statusLabel.text = @"Invalid JSON response";
+                self.statusLabel.text = [NSString stringWithFormat:@"Proxy: %@\nInvalid JSON response", pxInfo];
                 return;
             }
             BOOL isMobile = [j[@"mobile"] boolValue];
@@ -170,7 +188,8 @@ static NSString *const kModePath = @"/var/tmp/wmnet_mode.txt";
                 : @"wifi";
             [self writeCfg:cfg];
             self.statusLabel.text = [NSString stringWithFormat:
-                @"IP: %@ (%@)\nISP: %@\nOrg: %@\nAS: %@\nMobile: %@\nApplied: %@",
+                @"Proxy: %@\nIP: %@ (%@)\nISP: %@\nOrg: %@\nAS: %@\nMobile: %@\nApplied: %@",
+                pxInfo,
                 j[@"query"] ?: @"-",
                 j[@"countryCode"] ?: @"-",
                 j[@"isp"] ?: @"-",

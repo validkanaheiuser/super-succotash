@@ -14,7 +14,7 @@ APPLICATION_NAME = SuperNet
 SuperNet_FILES = app/main.m app/AppDelegate.m
 SuperNet_RESOURCE_DIRS = app/Resources
 SuperNet_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -O2
-SuperNet_FRAMEWORKS = Foundation UIKit
+SuperNet_FRAMEWORKS = Foundation UIKit CFNetwork
 SuperNet_CODESIGN_FLAGS = -Sentitlements.plist
 
 include $(THEOS_MAKE_PATH)/tweak.mk
