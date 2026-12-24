@@ -9,8 +9,7 @@
 #import <ifaddrs.h>
 #import <string.h>
 
-typedef void (*MSHookFunction_t)(void *sym, void *rep, void **orig);
-static MSHookFunction_t g_MSHook = NULL;
+extern void MSHookFunction(void *symbol, void *replace, void **result);
 
 typedef struct {
     NSString *mode;     // "5g", "wifi", "off"
@@ -205,25 +204,18 @@ static BOOL hook_carrierVOIP(id self, SEL _cmd) {
 
 __attribute__((constructor))
 static void wmnettype_init(void) {
-    void *ms = dlsym(RTLD_DEFAULT, "MSHookFunction");
-    if (!ms) {
-        void *h = dlopen("/usr/lib/libellekit.dylib", RTLD_NOW | RTLD_NOLOAD);
-        if (h) ms = dlsym(h, "MSHookFunction");
-    }
-    g_MSHook = (MSHookFunction_t)ms;
+    void *nw = dlopen("/System/Library/Frameworks/Network.framework/Network", RTLD_NOW);
+    void *p_nw = nw ? dlsym(nw, "nw_path_uses_interface_type") : dlsym(RTLD_DEFAULT, "nw_path_uses_interface_type");
+    if (p_nw) MSHookFunction(p_nw, (void *)hook_nw_path_uses_interface_type, (void **)&orig_nw_path_uses_interface_type);
 
-    if (g_MSHook) {
-        void *nw = dlsym(RTLD_DEFAULT, "nw_path_uses_interface_type");
-        if (nw) g_MSHook(nw, (void *)hook_nw_path_uses_interface_type, (void **)&orig_nw_path_uses_interface_type);
+    void *sc = dlopen("/System/Library/Frameworks/SystemConfiguration.framework/SystemConfiguration", RTLD_NOW);
+    void *p_sc = sc ? dlsym(sc, "SCNetworkReachabilityGetFlags") : dlsym(RTLD_DEFAULT, "SCNetworkReachabilityGetFlags");
+    if (p_sc) MSHookFunction(p_sc, (void *)hook_SCNetworkReachabilityGetFlags, (void **)&orig_SCNetworkReachabilityGetFlags);
 
-        void *sc = dlsym(RTLD_DEFAULT, "SCNetworkReachabilityGetFlags");
-        if (sc) g_MSHook(sc, (void *)hook_SCNetworkReachabilityGetFlags, (void **)&orig_SCNetworkReachabilityGetFlags);
+    MSHookFunction((void *)getifaddrs, (void *)hook_getifaddrs, (void **)&orig_getifaddrs);
 
-        g_MSHook((void *)getifaddrs, (void *)hook_getifaddrs, (void **)&orig_getifaddrs);
-
-        void *cn = dlsym(RTLD_DEFAULT, "CNCopyCurrentNetworkInfo");
-        if (cn) g_MSHook(cn, (void *)hook_CNCopyCurrentNetworkInfo, (void **)&orig_CNCopyCurrentNetworkInfo);
-    }
+    void *p_cn = sc ? dlsym(sc, "CNCopyCurrentNetworkInfo") : dlsym(RTLD_DEFAULT, "CNCopyCurrentNetworkInfo");
+    if (p_cn) MSHookFunction(p_cn, (void *)hook_CNCopyCurrentNetworkInfo, (void **)&orig_CNCopyCurrentNetworkInfo);
 
     Class ctCls = objc_getClass("CTTelephonyNetworkInfo");
     if (ctCls) {
