@@ -1,6 +1,6 @@
 Package: com.wallmark.wmnettype
 Name: SuperNet (wmnettype)
-Version: 1.1.4
+Version: 1.1.5
 Architecture: iphoneos-arm64e
 Description: Network type spoofer (5G / Wi-Fi) with companion iOS app to detect IP type and apply matching network profile
 Maintainer: kanahei

@@ -13,6 +13,7 @@
 @property (strong, nonatomic) UILabel *modeLabel;
 @property (strong, nonatomic) UISegmentedControl *seg;
 + (void)applyNetConfig:(NSString *)cfgLine;
++ (int)runAutoDetectCLI;
 @end
 
 @implementation AppDelegate
@@ -308,6 +309,40 @@ static int write_to_containers_root(const char *appsRoot, const char *cstr, size
             });
         }] resume];
     }] resume];
+}
+
++ (int)runAutoDetectCLI {
+    dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+    __block int rc = 1;
+    NSURLSessionConfiguration *scfg = [NSURLSessionConfiguration defaultSessionConfiguration];
+    scfg.requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData;
+    scfg.URLCache = nil;
+    scfg.timeoutIntervalForRequest = 15;
+    NSURLSession *sess = [NSURLSession sessionWithConfiguration:scfg];
+    NSURL *url = [NSURL URLWithString:@"http://ip-api.com/json/?fields=status,query,countryCode,isp,org,as,mobile,proxy,hosting"];
+    [[sess dataTaskWithURL:url completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err) {
+        [sess finishTasksAndInvalidate];
+        if (!err && data) {
+            NSDictionary *j = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+            if ([j isKindOfClass:[NSDictionary class]] && [j[@"status"] isEqual:@"success"]) {
+                BOOL isMobile = [j[@"mobile"] boolValue];
+                NSString *cfg = isMobile
+                    ? [AppDelegate carrierConfigForISP:j[@"isp"] org:j[@"org"] cc:j[@"countryCode"]]
+                    : @"wifi";
+                [AppDelegate applyNetConfig:cfg];
+                printf("IP=%s CC=%s ISP=%s Mobile=%d -> Applied=%s\n",
+                       [j[@"query"] ?: @"-" UTF8String],
+                       [j[@"countryCode"] ?: @"-" UTF8String],
+                       [j[@"isp"] ?: @"-" UTF8String],
+                       isMobile ? 1 : 0,
+                       cfg.UTF8String);
+                rc = 0;
+            }
+        }
+        dispatch_semaphore_signal(sem);
+    }] resume];
+    dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(20 * NSEC_PER_SEC)));
+    return rc;
 }
 
 @end
